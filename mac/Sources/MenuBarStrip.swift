@@ -3,8 +3,7 @@ import Foundation
 
 // Menu bar, revised 2026-10-30: for every service with a value, a monochrome logo, a small
 // vertical remaining bar and the number left (no % sign). Fixed order Codex, Claude, Grok, then the Antigravity
-// group as two items like Windows: Gemini 4 Argon (Gemini star) and the rest of Antigravity (Gemini general and
-// Claude and GPT pools, Antigravity logo). Services without a value are hidden. A used-up service is not dimmed: its
+// group as two items: Gemini 4 Argon (Gemini star) and general Gemini (Antigravity logo). Services without a value are hidden. A used-up service is not dimmed: its
 // bar is an empty faint track and, instead of "0", it shows when it fills again ("월", or "14시" within 24 hours).
 // Variant A (2026-10-30): logos at natural weight, a 2 px bar over a faint track, the number in 13 pt medium.
 // Drawn as one template image, so macOS tints it for light and dark menu bars by itself.

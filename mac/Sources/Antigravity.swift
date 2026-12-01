@@ -4,8 +4,8 @@ import Foundation
 enum Antigravity {
     static let cliTimeout: TimeInterval = 30
     static let maxOut = 256 * 1024
-    // two items like Windows: the Gemini 4 Argon pool, and the rest of Antigravity (Gemini general + Claude, GPT)
-    static let geminiName = "Gemini 4 Argon", otherName = "Antigravity(Gemini, Claude, GPT)"
+    // Two items: Argon and the general Gemini pool. Third-party Claude/GPT quotas are not displayed.
+    static let geminiName = "Gemini 4 Argon", otherName = "Antigravity(Gemini)"
 
     static func findAgy() -> String? {
         let home = Usage.home
@@ -24,7 +24,7 @@ enum Antigravity {
         return [q]
     }
 
-    // returns [Gemini 4 Argon, rest of Antigravity]; or a single "설치 안 됨" row when agy is missing
+    // returns [Gemini 4 Argon, general Gemini]; or a single "설치 안 됨" row when agy is missing
     static func fetch() -> [Quota] {
         guard let agy = findAgy() else { return notInstalled() }
         // a new workspace folder for every run, so a log that names it can only be this run's
@@ -55,14 +55,14 @@ enum Antigravity {
     }
 
     // Gemini 4 Argon = buckets named argon (or, as on Windows, any gemini-*-weekly model pool other than the
-    // general one); everything else (gemini-weekly/5h, 3p-weekly/5h) is the Antigravity item.
+    // general one); only gemini-weekly/5h belong to the other displayed item.
     static func isArgon(_ id: String) -> Bool {
         let l = id.lowercased()
         return l.contains("argon") || (l.hasPrefix("gemini-") && l.hasSuffix("-weekly") && l != "gemini-weekly")
     }
     static func split(_ buckets: [String: [String: Any]]) -> [Quota] {
         let ids = buckets.keys.sorted()
-        return [group(buckets, ids.filter { isArgon($0) }, geminiName), group(buckets, ids.filter { !isArgon($0) }, otherName)]
+        return [group(buckets, ids.filter { isArgon($0) }, geminiName), group(buckets, ids.filter { $0 == "gemini-weekly" || $0 == "gemini-5h" }, otherName)]
     }
 
     // one item from several buckets: the weekly value is the lowest weekly bucket (tie: the later reset); every
