@@ -4,8 +4,9 @@ import Foundation
 enum Antigravity {
     static let cliTimeout: TimeInterval = 30
     static let maxOut = 256 * 1024
-    // Two items: Argon and the general Gemini pool. Third-party Claude/GPT quotas are not displayed.
-    static let geminiName = "Gemini 4 Argon", otherName = "Antigravity(Gemini)"
+    // One item: the Gemini models pool (gemini-weekly, gemini-5h). Since agy 1.5.23 (2026-12) /usage no longer reports a
+    // separate Gemini 4 Argon bucket; Argon now runs inside the Gemini pool. Third-party Claude/GPT quotas are not displayed.
+    static let name = "Antigravity(Gemini)"
 
     static func findAgy() -> String? {
         let home = Usage.home
@@ -24,7 +25,7 @@ enum Antigravity {
         return [q]
     }
 
-    // returns [Gemini 4 Argon, general Gemini]; or a single "설치 안 됨" row when agy is missing
+    // returns [Gemini pool]; or a single "설치 안 됨" row when agy is missing
     static func fetch() -> [Quota] {
         guard let agy = findAgy() else { return notInstalled() }
         // a new workspace folder for every run, so a log that names it can only be this run's
@@ -38,14 +39,13 @@ enum Antigravity {
         let removed = AgyLogs.cleanUp(dir: AgyLogs.dir, workDir: work, runStart: started, now: Date())
         if removed > 0 { Log.write("agy logs: removed \(removed) from this run") }
         try? FileManager.default.removeItem(atPath: work)   // our own per-run folder
-        func both(_ m: String, transient: Bool = false) -> [Quota] {
-            let a = Quota.fail(m, transient: transient), b = Quota.fail(m, transient: transient)
-            a.name = geminiName; b.name = otherName; return [a, b]
+        func failed(_ m: String, transient: Bool = false) -> [Quota] {
+            let a = Quota.fail(m, transient: transient); a.name = name; return [a]
         }
-        if let f = fail { return both(f.text, transient: f.transient) }
+        if let f = fail { return failed(f.text, transient: f.transient) }
         var buckets: [String: [String: Any]] = [:]
         guard let cmd = parsed?["command"] as? [String: Any], let data = cmd["data"] as? [String: Any],
-              let groups = data["groups"] as? [Any] else { return both(L.t("agy 응답 형식이 바뀌었어요", "agy's response format changed")) }
+              let groups = data["groups"] as? [Any] else { return failed(L.t("agy 응답 형식이 바뀌었어요", "agy's response format changed")) }
         for go in groups {
             guard let g = go as? [String: Any], let bs = g["buckets"] as? [Any] else { continue }
             for bo in bs { if let b = bo as? [String: Any], let id = Usage.str(b, "id") { buckets[id] = b } }
@@ -54,15 +54,10 @@ enum Antigravity {
         return split(buckets)
     }
 
-    // Gemini 4 Argon = buckets named argon (or, as on Windows, any gemini-*-weekly model pool other than the
-    // general one); only gemini-weekly/5h belong to the other displayed item.
-    static func isArgon(_ id: String) -> Bool {
-        let l = id.lowercased()
-        return l.contains("argon") || (l.hasPrefix("gemini-") && l.hasSuffix("-weekly") && l != "gemini-weekly")
-    }
+    // only gemini-weekly and gemini-5h are displayed; any other bucket (3p-* Claude/GPT, or a model pool agy may add
+    // again) is ignored, so it can never mask or block the Gemini value.
     static func split(_ buckets: [String: [String: Any]]) -> [Quota] {
-        let ids = buckets.keys.sorted()
-        return [group(buckets, ids.filter { isArgon($0) }, geminiName), group(buckets, ids.filter { $0 == "gemini-weekly" || $0 == "gemini-5h" }, otherName)]
+        [group(buckets, buckets.keys.sorted().filter { $0 == "gemini-weekly" || $0 == "gemini-5h" }, name)]
     }
 
     // one item from several buckets: the weekly value is the lowest weekly bucket (tie: the later reset); every

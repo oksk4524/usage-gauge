@@ -190,46 +190,46 @@ do {
     check(MenuBarStrip.until(nowM.addingTimeInterval(200 * 60), now: nowM) == "3시간 20분 뒤" && MenuBarStrip.until(nowM.addingTimeInterval(900), now: nowM) == "15분 뒤", "menu bar C: reset countdown")
     check(MenuBarStrip.entries(main: [named(Quota.noLoginFound(), "Codex")], ag: []).isEmpty, "menu bar C: nothing read, nothing shown (falls back to the empty ring)")
 
-    // fixed order Codex, Claude, Grok, Gemini 4 Argon, Antigravity (a used-up service is not moved to the end)
+    // fixed order Codex, Claude, Grok, Antigravity(Gemini) (a used-up service is not moved to the end)
+    // real agy 1.5.23 /usage buckets (2026-12-04): no separate Argon bucket any more
     let agB: [String: [String: Any]] = [
         "gemini-weekly": ["window": "weekly", "remaining_fraction": 1, "reset_time": "2026-11-06T11:58:12Z"],
         "gemini-5h": ["window": "5h", "remaining_fraction": 1, "reset_time": "2026-10-30T16:58:12Z"],
         "3p-weekly": ["window": "weekly", "remaining_fraction": 1, "reset_time": "2026-11-06T11:58:12Z"],
-        "3p-5h": ["window": "5h", "remaining_fraction": 1, "reset_time": "2026-10-30T16:58:12Z"],
-        "gemini-argon-wtu-weekly": ["window": "weekly", "remaining_fraction": 0.16887587308883667, "reset_time": "2026-11-04T03:42:44Z"]]
+        "3p-5h": ["window": "5h", "remaining_fraction": 1, "reset_time": "2026-10-30T16:58:12Z"]]
     let agQ = Antigravity.split(agB)
-    check(agQ.count == 2 && agQ[0].ok && abs(agQ[0].remaining - 16.8876) < 0.001 && agQ[0].name == "Gemini 4 Argon", "argon split: the Argon bucket is its own item")
-    check(agQ[1].ok && agQ[1].remaining == 100 && agQ[1].windows.count == 2 && agQ[1].resetsAt == ISO8601DateFormatter().date(from: "2026-11-06T11:58:12Z"), "argon split: only Gemini general weekly and 5-hour are displayed")
-    check(Antigravity.isArgon("gemini-argon-wtu-weekly") && Antigravity.isArgon("gemini-pro-weekly") && !Antigravity.isArgon("gemini-weekly") && !Antigravity.isArgon("gemini-5h") && !Antigravity.isArgon("3p-weekly"), "argon split: which buckets are Argon (same rule as Windows plus the argon name)")
+    check(agQ.count == 1 && agQ[0].ok && agQ[0].remaining == 100 && agQ[0].windows.count == 2 && agQ[0].name == "Antigravity(Gemini)"
+          && agQ[0].resetsAt == ISO8601DateFormatter().date(from: "2026-11-06T11:58:12Z"), "antigravity: one item, only Gemini weekly and 5-hour are displayed")
+    var agOld = agB; agOld["gemini-argon-wtu-weekly"] = ["window": "weekly", "remaining_fraction": 0.1, "reset_time": "2026-11-04T03:42:44Z"]
+    check(Antigravity.split(agOld).count == 1 && Antigravity.split(agOld)[0].remaining == 100, "antigravity: an old or new extra Gemini model bucket (Argon) is ignored, it does not mask the Gemini pool")
     var agB2 = agB; agB2["3p-5h"] = ["window": "5h", "remaining_fraction": 0, "reset_time": "2026-10-30T16:58:12Z"]
-    let rest0 = Antigravity.split(agB2)[1]
-    check(rest0.remaining == 100 && MenuBarStrip.weekly(rest0).remaining == 100, "argon split: the rest keeps its weekly value when a 5-hour bucket is used up")
+    let rest0 = Antigravity.split(agB2)[0]
+    check(rest0.remaining == 100 && MenuBarStrip.weekly(rest0).remaining == 100, "antigravity: Gemini keeps its weekly value when a Claude/GPT 5-hour bucket is used up")
     check(MenuBarStrip.blocked(rest0) == nil, "Gemini is not blocked by an exhausted Claude/GPT quota")
     var actualBuckets = agB
     actualBuckets["gemini-weekly"] = ["window": "weekly", "remaining_fraction": 0.49]
     actualBuckets["3p-weekly"] = ["window": "weekly", "remaining_fraction": 0.44]
-    check(abs(Antigravity.split(actualBuckets)[1].remaining - 49) < 0.001, "regression: Gemini 49 is not masked by Claude/GPT 44")
+    check(abs(Antigravity.split(actualBuckets)[0].remaining - 49) < 0.001, "regression: Gemini 49 is not masked by Claude/GPT 44")
     actualBuckets.removeValue(forKey: "gemini-weekly")
-    check(!Antigravity.split(actualBuckets)[1].ok, "missing Gemini weekly never falls back to Claude/GPT")
+    check(!Antigravity.split(actualBuckets)[0].ok, "missing Gemini weekly never falls back to Claude/GPT")
     agB2["gemini-5h"] = ["window": "5h", "remaining_fraction": 0]
-    check(MenuBarStrip.blocked(Antigravity.split(agB2)[1]) != nil, "exhausted Gemini 5-hour quota still blocks Gemini")
-    // 5-hour buckets never count toward the weekly value, in either group (even a lower one, even an argon 5-hour bucket)
+    check(MenuBarStrip.blocked(Antigravity.split(agB2)[0]) != nil, "exhausted Gemini 5-hour quota still blocks Gemini")
+    // 5-hour buckets never count toward the weekly value
     var agB4 = agB; agB4["gemini-5h"] = ["window": "5h", "remaining_fraction": 0.05, "reset_time": "2026-10-30T16:58:12Z"]
-    agB4["gemini-argon-5h"] = ["window": "5h", "remaining_fraction": 0.01, "reset_time": "2026-10-30T16:58:12Z"]
     let ag4 = Antigravity.split(agB4)
-    check(Antigravity.isArgon("gemini-argon-5h") && abs(ag4[0].remaining - 16.8876) < 0.001 && ag4[1].remaining == 100,
-          "antigravity: weekly values leave out 5-hour buckets (Argon 17, the rest 100)")
-    check(ag4[0].windows.filter { $0.key == "five_hour" }.count == 1 && ag4[1].windows.filter { $0.key == "five_hour" }.count == 1,
-          "antigravity: 5-hour buckets stay as other windows of their group")
-    check(abs(MenuBarStrip.others(ag4[1])[0].remaining - 5) < 0.001 && MenuBarStrip.blocked(ag4[1]) == nil && MenuBarStrip.blocked(ag4[0]) == nil,
-          "antigravity: the lowest 5-hour bucket is the other window; 1% left is not a block (only 0 is)")
-    var agB3 = agB; agB3.removeValue(forKey: "gemini-argon-wtu-weekly")
-    check(!Antigravity.split(agB3)[0].ok && Antigravity.split(agB3)[1].ok, "argon split: no Argon bucket, only the Antigravity item")
+    check(ag4[0].remaining == 100 && ag4[0].windows.filter { $0.key == "five_hour" }.count == 1, "antigravity: the weekly value leaves out the 5-hour bucket, which stays as the other window")
+    check(abs(MenuBarStrip.others(ag4[0])[0].remaining - 5) < 0.001 && MenuBarStrip.blocked(ag4[0]) == nil,
+          "antigravity: the 5-hour bucket is the other window; 5% left is not a block (only 0 is)")
+    let agBad = Antigravity.split(["3p-weekly": agB["3p-weekly"]!])
+    check(agBad.count == 1 && !agBad[0].ok, "antigravity: no Gemini bucket, one failed item")
     let grUsed = named(Usage.ok(0), "Grok"); grUsed.resetsAt = nowM.addingTimeInterval(3 * 3600); grUsed.lastOk = Date()
-    let order = MenuBarStrip.entries(main: [cx, cl, grUsed], ag: agQ)
-    check(order.map { $0.logo } == ["codex", "claude", "grok", "gemini", "antigravity"], "order: fixed Codex, Claude, Grok, Gemini 4 Argon, Antigravity")
-    check(order.map { MenuBarStrip.numberText($0, now: nowM, tz: tzS) } == ["37", "월", "23시", "17", "100"], "order: used-up shows refill day or hour, usable shows the number")
-    check(MenuBarStrip.tooltip(order, now: nowM, tz: tzS) == "Codex 주간 37% 남음\nClaude 주간 소진, 월 11:55에 다시 차요\nGrok 주간 소진, 오늘 23:19에 다시 차요\nGemini 4 Argon 주간 17% 남음\nAntigravity(Gemini) 주간 100% 남음", "tooltip: all items in the new order, full text")
+    let agShow = Antigravity.split(agB); agShow[0].remaining = 17
+    let order = MenuBarStrip.entries(main: [cx, cl, grUsed], ag: agShow)
+    check(order.map { $0.logo } == ["codex", "claude", "grok", "antigravity"], "order: fixed Codex, Claude, Grok, Antigravity")
+    check(order.map { MenuBarStrip.numberText($0, now: nowM, tz: tzS) } == ["37", "월", "23시", "17"], "order: used-up shows refill day or hour, usable shows the number")
+    check(MenuBarStrip.tooltip(order, now: nowM, tz: tzS) == "Codex 주간 37% 남음\nClaude 주간 소진, 월 11:55에 다시 차요\nGrok 주간 소진, 오늘 23:19에 다시 차요\nAntigravity(Gemini) 주간 17% 남음", "tooltip: all items in the new order, full text")
+    let rowsNow = Design.rows(main: [cx, cl, grUsed], ag: agShow, loaded: true, now: nowM, tz: tzS)
+    check(rowsNow.map { $0.name } == ["Codex", "Claude", "Grok", "Antigravity"] && Design.rows(main: [], ag: [], loaded: false).count == 4, "popover rows: four, no Gemini 4 Argon row")
     // refill label: local weekday, the hour within 24 hours
     check(MenuBarStrip.refillLabel(atS(11, 2, 12, 0), now: nowS, tz: tzS) == "월" && MenuBarStrip.refillLabel(atS(11, 4, 12, 43), now: nowS, tz: tzS) == "수", "refill label: Korean weekday")
     check(MenuBarStrip.refillLabel(atS(10, 31, 14, 0), now: nowS, tz: tzS) == "14시" && MenuBarStrip.refillLabel(atS(10, 30, 23, 59), now: nowS, tz: tzS) == "23시", "refill label: the hour when less than 24 hours away")

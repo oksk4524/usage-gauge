@@ -28,13 +28,13 @@ enum Design {
         case .stale: return NSColor(white: 0.55, alpha: 0.7) }
     }
 
-    // the four rings: Codex, Claude, Grok, Gemini (Antigravity). Antigravity's other pool is not a ring.
+    // the four rings: Codex, Claude, Grok, Antigravity (its Gemini pool).
     static func ringQuotas(main: [Quota], ag: [Quota]) -> [Quota] {
         var four = Array(main.prefix(3))
-        if let g = ag.first { four.append(g) } else { let q = Quota(); q.name = Antigravity.geminiName; q.error = notChecked; four.append(q) }
+        if let g = ag.first { four.append(g) } else { let q = Quota(); q.name = Antigravity.name; q.error = notChecked; four.append(q) }
         return four
     }
-    static let logoKeys = ["codex", "claude", "grok", "gemini"]
+    static let logoKeys = ["codex", "claude", "grok", "antigravity"]
 
     // shared words (both languages); "확인 전" is the placeholder error of a service not read yet
     static var notChecked: String { L.t("확인 전", "Not read yet") }
@@ -192,9 +192,9 @@ enum Design {
         return Row(logo: logo, name: name, weekly: weekly, five: five, staleText: staleText, detail: tips.joined(separator: "\n"))
     }
 
-    // Codex, Claude, Grok, Gemini 4 Argon, Antigravity (the menu bar's order); Antigravity rows only once read
-    static let rowNames = ["Codex", "Claude", "Grok", "Gemini 4 Argon", "Antigravity"]
-    static let rowLogos = ["codex", "claude", "grok", "gemini", "antigravity"]
+    // Codex, Claude, Grok, Antigravity (the menu bar's order); the Antigravity row only once read
+    static let rowNames = ["Codex", "Claude", "Grok", "Antigravity"]
+    static let rowLogos = ["codex", "claude", "grok", "antigravity"]
     static func rows(main: [Quota], ag: [Quota], loaded: Bool, now: Date = Date(), tz: TimeZone = .current) -> [Row] {
         func waiting(_ i: Int) -> Row {
             let q = Quota(); q.error = notChecked
@@ -203,7 +203,7 @@ enum Design {
         guard loaded else { return (0..<4).map(waiting) }
         var out: [Row] = main.prefix(3).enumerated().map { i, q in row(q, logo: rowLogos[i], name: rowNames[i], ag: false, now: now, tz: tz) }
         if ag.isEmpty { out.append(waiting(3)) }
-        for (j, q) in ag.prefix(2).enumerated() { out.append(row(q, logo: rowLogos[3 + j], name: rowNames[3 + j], ag: true, now: now, tz: tz)) }
+        for (j, q) in ag.prefix(1).enumerated() { out.append(row(q, logo: rowLogos[3 + j], name: rowNames[3 + j], ag: true, now: now, tz: tz)) }
         return out
     }
 

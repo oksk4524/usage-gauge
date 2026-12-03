@@ -3,7 +3,7 @@ import Foundation
 
 // Menu bar, revised 2026-10-30: for every service with a value, a monochrome logo, a small
 // vertical remaining bar and the number left (no % sign). Fixed order Codex, Claude, Grok, then the Antigravity
-// group as two items: Gemini 4 Argon (Gemini star) and general Gemini (Antigravity logo). Services without a value are hidden. A used-up service is not dimmed: its
+// Gemini pool (Antigravity logo; the separate Gemini 4 Argon item was removed 2026-12-04 when agy dropped that bucket). Services without a value are hidden. A used-up service is not dimmed: its
 // bar is an empty faint track and, instead of "0", it shows when it fills again ("월", or "14시" within 24 hours).
 // Variant A (2026-10-30): logos at natural weight, a 2 px bar over a faint track, the number in 13 pt medium.
 // Drawn as one template image, so macOS tints it for light and dark menu bars by itself.
@@ -30,7 +30,7 @@ enum MenuBarStrip {
     }
 
     static let shortNames = ["Codex", "Claude", "Grok"]
-    static let order = ["codex", "claude", "grok", "gemini", "antigravity"]
+    static let order = ["codex", "claude", "grok", "antigravity"]
 
     // revised 2026-10-30 (owner's choice): the menu bar number and the popover ring both show the WEEKLY limit.
     // Quota.remaining already is the weekly value: Claude seven_day, Codex the 604800 s window, Grok its weekly
@@ -83,7 +83,7 @@ enum MenuBarStrip {
         return others(q).filter(isUsedUp).max { ($0.reset ?? .distantPast) < ($1.reset ?? .distantPast) }
     }
 
-    // main = Codex, Claude, Grok; ag = Antigravity.fetch() order [Gemini 4 Argon, rest of Antigravity].
+    // main = Codex, Claude, Grok; ag = Antigravity.fetch() = [Gemini pool].
     // The order is fixed (no longer sorted by what is usable); services without a value are left out.
     static func entries(main: [Quota], ag: [Quota]) -> [Entry] {
         var out: [Entry] = []
@@ -94,8 +94,7 @@ enum MenuBarStrip {
                              stale: Merge.showStale(q, ag: isAg), blocked: blocked(q)))
         }
         for (i, q) in main.prefix(3).enumerated() { add(q, order[i], shortNames[i], isAg: false) }
-        if ag.count >= 1 { add(ag[0], "gemini", Antigravity.geminiName, isAg: true) }
-        if ag.count >= 2 { add(ag[1], "antigravity", Antigravity.otherName, isAg: true) }
+        if let q = ag.first { add(q, "antigravity", Antigravity.name, isAg: true) }
         return out
     }
 

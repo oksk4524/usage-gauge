@@ -206,8 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if p == .agy {
             watcher.ignoreAgy(until: now.addingTimeInterval(10))
             let a = r.quotas
-            if a.count == ag.count && a.count == 2 {
-                ag = (0..<2).map { Merge.merge(ag[$0], a[$0], staleAfterMin: Merge.staleAgMin, hasLogin: false) }
+            if a.count == ag.count && a.count == 1 {
+                ag = (0..<1).map { Merge.merge(ag[$0], a[$0], staleAfterMin: Merge.staleAgMin, hasLogin: false) }
             } else {
                 for q in a where q.ok { q.lastOk = now }
                 ag = a
@@ -274,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var rings: [Quota] { Design.ringQuotas(main: qs, ag: ag) }
 
     // menu bar (variant C): every service with a value as logo + small remaining bar + number (or refill day),
-    // in the fixed order Codex, Claude, Grok, Gemini 4 Argon, Antigravity; see MenuBarStrip.
+    // in the fixed order Codex, Claude, Grok, Antigravity(Gemini); see MenuBarStrip.
     // Before the first lookup, or when nothing was read: the grey empty ring as before.
     func updateStatusItem() {
         guard let b = item.button else { return }

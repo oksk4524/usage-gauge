@@ -351,16 +351,16 @@ enum Preview {
         func at(_ m: Int, _ d: Int, _ h: Int, _ mi: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: d, hour: h, minute: mi))! }
         func q(_ rem: Double, _ reset: Date, _ key: String) -> Quota { let x = Usage.ok(rem); x.resetsAt = reset; x.accountKey = key; return x }
         let codex = q(38, at(11, 4, 15, 35), "codex:a"), claude = q(86, at(10, 31, 0, 0), "claude:b"),
-            grok = q(0, at(11, 2, 14, 58), "codex:a"), gem = q(100, at(11, 6, 0, 0), "ag")
+            grok = q(0, at(11, 2, 14, 58), "codex:a")
         let m = PopoverModel()
         m.header = Design.header(lastCheck: now, main: [codex, claude, grok], now: now)
-        m.gauges = zip([codex, claude, grok, gem], Design.logoKeys).map { Design.gauge($0, logo: $1, now: now, tz: tz) }
+        let agy = q(100, at(11, 6, 0, 0), "ag"); agy.windows = [UsageWindow(key: "five_hour", used: 0, reset: at(10, 30, 22, 15))]
+        m.gauges = zip([codex, claude, grok, agy], Design.logoKeys).map { Design.gauge($0, logo: $1, now: now, tz: tz) }
         claude.windows = [UsageWindow(key: "five_hour", used: 65, reset: at(10, 30, 20, 20))]
         let old = q(81, at(11, 9, 12, 0), "claude:c"); old.lastOk = now.addingTimeInterval(-6 * 3600); old.failing = true; old.stale = true
         old.error = L.t("토큰 갱신 대기: Claude Code를 한 번 열어 주세요", "Token expired: open Claude Code once")
-        let agy = q(100, at(11, 6, 0, 0), "ag"); agy.windows = [UsageWindow(key: "five_hour", used: 0, reset: at(10, 30, 22, 15))]
-        for x in [codex, claude, grok, gem, agy] { x.lastOk = now }
-        m.rows = Design.rows(main: [codex, claude, grok], ag: [gem, agy], loaded: true, now: now, tz: tz)
+        for x in [codex, claude, grok, agy] { x.lastOk = now }
+        m.rows = Design.rows(main: [codex, claude, grok], ag: [agy], loaded: true, now: now, tz: tz)
             + [Design.row(old, logo: "claude", name: L.t("Claude (오래된 값 예시)", "Claude (old value example)"), ag: false, now: now, tz: tz)]
         m.todo = Design.Todo(name: L.t("\"[랜딩 페이지] 점검, 문구, 최적화\"", "\"[Landing page] review, copy, tuning\""), tokens: Design.compact(852373) + L.t(" 토큰", " tokens"))
         return m
@@ -444,7 +444,6 @@ enum Preview {
         let es = [
             MenuBarStrip.Entry(logo: "codex", name: "Codex", window: MenuBarStrip.weekLabel, remaining: 38, reset: now.addingTimeInterval(3 * day), stale: false),
             MenuBarStrip.Entry(logo: "claude", name: "Claude", window: MenuBarStrip.weekLabel, remaining: 86, reset: now.addingTimeInterval(5 * day), stale: false),
-            MenuBarStrip.Entry(logo: "gemini", name: "Gemini", window: MenuBarStrip.weekLabel, remaining: 100, reset: now.addingTimeInterval(day * 6), stale: false),
             MenuBarStrip.Entry(logo: "antigravity", name: "Antigravity", window: MenuBarStrip.weekLabel, remaining: 100, reset: now.addingTimeInterval(day * 6), stale: false),
             MenuBarStrip.Entry(logo: "grok", name: "Grok", window: MenuBarStrip.weekLabel, remaining: 0, reset: now.addingTimeInterval(day * 4 + 3600), stale: false),
         ]
